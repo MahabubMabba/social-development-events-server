@@ -28,10 +28,11 @@ async function run() {
     // Database
     const database = client.db("socialDevelopmentEvents");
 
-    // Collection
+    // Collections
     const eventsCollection = database.collection("events");
+    const joinedEventsCollection = database.collection("joinedEvents");
 
-    console.log("Database and Collection Ready!");
+    console.log("Database and Collections Ready!");
 
     // Create Event API
     app.post("/events", async (req, res) => {
@@ -120,6 +121,22 @@ async function run() {
         console.log(error);
         res.status(500).send({
           message: "Failed to delete event"
+        });
+      }
+    });
+
+    // Join Event API
+    app.post("/joinedEvents", async (req, res) => {
+      try {
+        const joinedEvent = req.body;
+
+        const result = await joinedEventsCollection.insertOne(joinedEvent);
+
+        res.send(result);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to join event"
         });
       }
     });
