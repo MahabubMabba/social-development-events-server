@@ -81,6 +81,31 @@ async function run() {
       }
     });
 
+    // Update Event API
+    app.patch("/events/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+
+        const filter = { _id: new ObjectId(id) };
+
+        const updatedEvent = {
+          $set: req.body
+        };
+
+        const result = await eventsCollection.updateOne(
+          filter,
+          updatedEvent
+        );
+
+        res.send(result);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to update event"
+        });
+      }
+    });
+
   } catch (error) {
     console.log(error);
   }
