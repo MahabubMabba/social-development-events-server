@@ -3,16 +3,15 @@ import express from "express";
 import cors from "cors";
 import { MongoClient, ObjectId } from "mongodb";
 import dotenv from "dotenv";
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { toNodeHandler } from "better-auth/node";
 
 dotenv.config();
 
 const app = express();
 
-const port = process.env.PORT;
-
-// Middleware
-app.use(cors());
-app.use(express.json());
+const port = process.env.PORT || 5000;
 
 // MongoDB Connection
 const uri = process.env.MONGODB_URI;
@@ -34,10 +33,61 @@ async function run() {
 
     console.log("Database and Collections Ready!");
 
+    // Better Auth Configuration
+    const auth = betterAuth({
+      database: mongodbAdapter(database, {
+        client
+      }),
+
+      emailAndPassword: {
+        enabled: true
+      },
+
+      secret: process.env.BETTER_AUTH_SECRET,
+      baseURL: process.env.BETTER_AUTH_URL
+    });
+
+    // CORS Middleware
+    app.use(
+      cors({
+        origin: process.env.CLIENT_URL || "http://localhost:3000",
+        credentials: true
+      })
+    );
+
+    // Better Auth Handler
+    // Must be before express.json()
+    app.all(/^\/api\/auth\/.*/, toNodeHandler(auth));
+
+    // JSON Middleware
+    app.use(express.json());
+
     // Create Event API
     app.post("/events", async (req, res) => {
       try {
         const event = req.body;
+
+        if (
+          !event.title ||
+          !event.description ||
+          !event.eventType ||
+          !event.thumbnailUrl ||
+          !event.location ||
+          !event.eventDate ||
+          !event.creatorEmail
+        ) {
+          return res.status(400).send({
+            message: "Please provide all required event information"
+          });
+        }
+
+        const today = new Date().toISOString().split("T")[0];
+
+        if (event.eventDate <= today) {
+          return res.status(400).send({
+            message: "Event date must be in the future"
+          });
+        }
 
         const result = await eventsCollection.insertOne(event);
 
@@ -89,6 +139,41 @@ async function run() {
 
         const filter = { _id: new ObjectId(id) };
 
+        const existingEvent = await eventsCollection.findOne(filter);
+
+        if (!existingEvent) {
+          return res.status(404).send({
+            message: "Event not found"
+          });
+        }
+
+        const updatedEventData = {
+          ...existingEvent,
+          ...req.body
+        };
+
+        if (
+          !updatedEventData.title ||
+          !updatedEventData.description ||
+          !updatedEventData.eventType ||
+          !updatedEventData.thumbnailUrl ||
+          !updatedEventData.location ||
+          !updatedEventData.eventDate ||
+          !updatedEventData.creatorEmail
+        ) {
+          return res.status(400).send({
+            message: "Please provide all required event information"
+          });
+        }
+
+        const today = new Date().toISOString().split("T")[0];
+
+        if (updatedEventData.eventDate <= today) {
+          return res.status(400).send({
+            message: "Event date must be in the future"
+          });
+        }
+
         const updatedEvent = {
           $set: req.body
         };
@@ -129,6 +214,23 @@ async function run() {
     app.post("/joinedEvents", async (req, res) => {
       try {
         const joinedEvent = req.body;
+
+        if (!joinedEvent.eventId || !joinedEvent.userEmail) {
+          return res.status(400).send({
+            message: "Event ID and User Email are required"
+          });
+        }
+
+        const existingJoin = await joinedEventsCollection.findOne({
+          eventId: joinedEvent.eventId,
+          userEmail: joinedEvent.userEmail
+        });
+
+        if (existingJoin) {
+          return res.status(409).send({
+            message: "You have already joined this event"
+          });
+        }
 
         const result = await joinedEventsCollection.insertOne(joinedEvent);
 
@@ -182,18 +284,55 @@ async function run() {
       }
     });
 
+    // Upcoming Events API
+    app.get("/upcomingEvents", async (req, res) => {
+      try {
+        const today = new Date().toISOString().split("T")[0];
+
+        const query = {
+          eventDate: { $gte: today }
+        };
+
+        const limit = parseInt(req.query.limit) || 0;
+
+        let events = eventsCollection
+          .find(query)
+          .sort({ eventDate: 1 });
+
+        if (limit > 0) {
+          events = events.limit(limit);
+        }
+
+        const upcomingEvents = await events.toArray();
+
+        res.send(upcomingEvents);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to get upcoming events"
+        });
+      }
+    });
+
+    console.log("Better Auth Setup Ready!");
   } catch (error) {
     console.log(error);
+    throw error;
   }
 }
 
-run();
-
-// Server
+// Root API
 app.get("/", (req, res) => {
   res.send("Social Development Events Server is Running!");
 });
 
-app.listen(port, () => {
-  console.log(`Server is running on port ${port}`);
-});
+// Start Server
+run()
+  .then(() => {
+    app.listen(port, () => {
+      console.log(`Server is running on port ${port}`);
+    });
+  })
+  .catch((error) => {
+    console.log("Server failed to start:", error);
+  });
