@@ -1,7 +1,7 @@
 
 import express from "express";
 import cors from "cors";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -59,6 +59,24 @@ async function run() {
         console.log(error);
         res.status(500).send({
           message: "Failed to get events"
+        });
+      }
+    });
+
+    // Get Single Event API
+    app.get("/events/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+
+        const query = { _id: new ObjectId(id) };
+
+        const event = await eventsCollection.findOne(query);
+
+        res.send(event);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to get event"
         });
       }
     });
