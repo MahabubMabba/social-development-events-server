@@ -106,6 +106,24 @@ async function run() {
       }
     });
 
+    // Delete Event API
+    app.delete("/events/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+
+        const query = { _id: new ObjectId(id) };
+
+        const result = await eventsCollection.deleteOne(query);
+
+        res.send(result);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to delete event"
+        });
+      }
+    });
+
   } catch (error) {
     console.log(error);
   }
