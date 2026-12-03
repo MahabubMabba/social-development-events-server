@@ -141,6 +141,47 @@ async function run() {
       }
     });
 
+    // Get Joined Events API
+    app.get("/joinedEvents", async (req, res) => {
+      try {
+        const email = req.query.email;
+
+        const query = { userEmail: email };
+
+        const joinedEvents = await joinedEventsCollection
+          .find(query)
+          .sort({ eventDate: 1 })
+          .toArray();
+
+        res.send(joinedEvents);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to get joined events"
+        });
+      }
+    });
+
+    // Manage Events API
+    app.get("/myEvents", async (req, res) => {
+      try {
+        const email = req.query.email;
+
+        const query = { creatorEmail: email };
+
+        const myEvents = await eventsCollection
+          .find(query)
+          .toArray();
+
+        res.send(myEvents);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to get my events"
+        });
+      }
+    });
+
   } catch (error) {
     console.log(error);
   }
