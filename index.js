@@ -25,6 +25,44 @@ async function run() {
 
     console.log("MongoDB Connected Successfully!");
 
+    // Database
+    const database = client.db("socialDevelopmentEvents");
+
+    // Collection
+    const eventsCollection = database.collection("events");
+
+    console.log("Database and Collection Ready!");
+
+    // Create Event API
+    app.post("/events", async (req, res) => {
+      try {
+        const event = req.body;
+
+        const result = await eventsCollection.insertOne(event);
+
+        res.send(result);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to create event"
+        });
+      }
+    });
+
+    // Get All Events API
+    app.get("/events", async (req, res) => {
+      try {
+        const events = await eventsCollection.find().toArray();
+
+        res.send(events);
+      } catch (error) {
+        console.log(error);
+        res.status(500).send({
+          message: "Failed to get events"
+        });
+      }
+    });
+
   } catch (error) {
     console.log(error);
   }
