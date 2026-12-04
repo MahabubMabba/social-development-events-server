@@ -76,8 +76,6 @@ async function initializeBackend() {
 
   await client.connect();
 
-  console.log("MongoDB Connected Successfully!");
-
   database = client.db("socialDevelopmentEvents");
 
   eventsCollection = database.collection("events");
@@ -124,7 +122,7 @@ async function initializeBackend() {
     toNodeHandler(auth)
   );
 
-  // Body and Cookie Middleware
+  // Middleware
   router.use(express.json());
   router.use(cookieParser());
 
@@ -301,7 +299,6 @@ async function initializeBackend() {
   router.get("/events", async (req, res) => {
     try {
       const events = await eventsCollection.find().toArray();
-
       res.send(events);
     } catch (error) {
       console.log(error);
@@ -354,9 +351,7 @@ async function initializeBackend() {
         });
       }
 
-      const filter = {
-        _id: new ObjectId(id),
-      };
+      const filter = { _id: new ObjectId(id) };
 
       const existingEvent = await eventsCollection.findOne(filter);
 
@@ -428,9 +423,7 @@ async function initializeBackend() {
         });
       }
 
-      const filter = {
-        _id: new ObjectId(id),
-      };
+      const filter = { _id: new ObjectId(id) };
 
       const existingEvent = await eventsCollection.findOne(filter);
 
@@ -447,7 +440,6 @@ async function initializeBackend() {
       }
 
       const result = await eventsCollection.deleteOne(filter);
-
       res.send(result);
     } catch (error) {
       console.log(error);
@@ -486,7 +478,7 @@ async function initializeBackend() {
       }
 
       const existingJoin = await joinedEventsCollection.findOne({
-        eventId: eventId,
+        eventId,
         userEmail: req.user.email,
       });
 
@@ -497,14 +489,13 @@ async function initializeBackend() {
       }
 
       const joinedEvent = {
-        eventId: eventId,
+        eventId,
         userEmail: req.user.email,
         eventDate: event.eventDate,
         joinedAt: new Date(),
       };
 
       const result = await joinedEventsCollection.insertOne(joinedEvent);
-
       res.send(result);
     } catch (error) {
       if (error.code === 11000) {
@@ -524,9 +515,7 @@ async function initializeBackend() {
   // Get Joined Events
   router.get("/joinedEvents", verifyJWT, async (req, res) => {
     try {
-      const query = {
-        userEmail: req.user.email,
-      };
+      const query = { userEmail: req.user.email };
 
       const joinedEvents = await joinedEventsCollection
         .find(query)
@@ -539,9 +528,7 @@ async function initializeBackend() {
             _id: new ObjectId(joinedEvent.eventId),
           });
 
-          if (!event) {
-            return null;
-          }
+          if (!event) return null;
 
           return {
             ...event,
@@ -563,10 +550,7 @@ async function initializeBackend() {
   // Get My Events
   router.get("/myEvents", verifyJWT, async (req, res) => {
     try {
-      const query = {
-        creatorEmail: req.user.email,
-      };
-
+      const query = { creatorEmail: req.user.email };
       const myEvents = await eventsCollection.find(query).toArray();
 
       res.send(myEvents);
@@ -599,7 +583,6 @@ async function initializeBackend() {
       }
 
       const upcomingEvents = await events.toArray();
-
       res.send(upcomingEvents);
     } catch (error) {
       console.log(error);
@@ -611,7 +594,6 @@ async function initializeBackend() {
   });
 
   console.log("Better Auth Setup Ready!");
-  console.log("Google OAuth Cookie State Ready!");
   console.log("JWT APIs Ready!");
   console.log("Protected APIs Ready!");
 }
@@ -652,5 +634,4 @@ app.use((req, res) => {
   });
 });
 
-// Vercel Serverless Function
 export default app;
