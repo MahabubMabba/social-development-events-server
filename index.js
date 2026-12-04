@@ -66,6 +66,10 @@ async function initializeBackend() {
     throw new Error("BETTER_AUTH_SECRET is missing");
   }
 
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing");
+  }
+
   if (!backendURL || !clientURL) {
     throw new Error("Production URLs are missing");
   }
@@ -113,6 +117,12 @@ async function initializeBackend() {
 
     advanced: {
       useSecureCookies: isProduction,
+
+      defaultCookieAttributes: {
+        sameSite: isProduction ? "none" : "lax",
+        secure: isProduction,
+        httpOnly: true,
+      },
     },
   });
 
@@ -163,12 +173,6 @@ async function initializeBackend() {
   // JWT Creation API
   router.post("/api/jwt/create", verifySession, async (req, res) => {
     try {
-      if (!process.env.JWT_SECRET) {
-        return res.status(500).send({
-          message: "JWT secret is not configured",
-        });
-      }
-
       const token = jwt.sign(
         {
           userId: req.user.id,
@@ -203,12 +207,6 @@ async function initializeBackend() {
       if (!token) {
         return res.status(401).send({
           message: "Unauthorized access. JWT token not found.",
-        });
-      }
-
-      if (!process.env.JWT_SECRET) {
-        return res.status(500).send({
-          message: "JWT secret is not configured",
         });
       }
 
